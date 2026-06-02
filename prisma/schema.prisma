@@ -1,0 +1,62 @@
+// This is your Prisma schema file
+// Documentation: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── Settings ───────────────────────────────────────────────────────────────
+// Key/value store for runtime-configurable operator settings.
+// Keys: RECEIVING_USDT_ADDRESS | TARGET_TOKEN_CONTRACT | OPERATOR_WALLET_ADDRESS
+model Settings {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  value     String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// ─── Transaction Status Enum ─────────────────────────────────────────────────
+enum TransactionStatus {
+  PENDING
+  VERIFIED
+  SWAPPED
+  SENT
+  FAILED
+}
+
+// ─── Transaction ─────────────────────────────────────────────────────────────
+// Audit trail for every user-initiated exchange.
+model Transaction {
+  id                 String            @id @default(cuid())
+  txHash             String            @unique // BscScan transaction hash submitted by user
+  senderAddress      String            // Address that sent USDT
+  usdtAmount         Decimal           @db.Decimal(30, 6) // USDT has 6 decimals on BSC
+  targetTokenAmount  Decimal?          @db.Decimal(30, 18) // Received after swap
+  userWalletAddress  String            // Destination for target tokens
+  status             TransactionStatus @default(PENDING)
+  swapTxHash         String?           // PancakeSwap tx hash
+  sendTxHash         String?           // Token transfer tx hash
+  failureReason      String?           // Populated on FAILED status
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+
+  @@index([status])
+  @@index([userWalletAddress])
+  @@index([createdAt])
+}
+
+// ─── AdminUser ───────────────────────────────────────────────────────────────
+// Stores admin credentials. Passwords stored as bcrypt hashes only.
+model AdminUser {
+  id           String   @id @default(cuid())
+  username     String   @unique
+  passwordHash String   // bcrypt hash, never plaintext
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
